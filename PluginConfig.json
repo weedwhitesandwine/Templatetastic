@@ -4,10 +4,10 @@
   "pluginID": "8kfrsnc5hcqoa41j",
   "jsMainPath": "index",
   "iconPath": "assets/icon.png",
-  "desc": "Templatetastic makes page templates on your Supernote. Pick dots, lines, grid, isometric dots, music staves, Cornell or blank, set the spacing in millimetres, how dark and how thick the marks are, the margin on each side in millimetres (with presets for where your toolbar is), and extras (a header with a date line, a margin line, a centre line). Check it at actual size, then save it in MyStyle, where it appears in the template list. Built-in template names are protected.\n\nOpen it from the plugin button in the toolbar of a note or document.\n\nNeeds file access to save templates. No internet.\n\nLettering: Jost by indestructible type*, SIL Open Font License 1.1.",
+  "desc": "Templatetastic is a template maker for your Supernote. Open it and choose Write or Draw.\n\nWrite: dots, lines, grid, isometric dots, music staves, Cornell or blank, with the spacing in millimetres and extras (a header with a date line, a margin line, a centre line).\n\nDraw: mandala guides (rings and slices, mirror lines), perspective grids (one, two or three point), calligraphy guides (letter height, slant), comic panel layouts and the golden spiral.\n\nBoth: how dark and how thick the marks are, and the margin on each side in millimetres, with presets for where your toolbar is. Check it at actual size, then save it in MyStyle, where it appears in the template list. Built-in template names are protected.\n\nOpen it from the plugin button in the toolbar of a note or document.\n\nNeeds file access to save templates. No internet.\n\nLettering: Jost by indestructible type*, SIL Open Font License 1.1.",
   "author": "weedwhitesandwine",
   "versionName": "1.0.0",
-  "versionCode": "4",
+  "versionCode": "10",
   "uses-permissions": [
     "plugin.permission.FILE:READ",
     "plugin.permission.FILE:WRITE",

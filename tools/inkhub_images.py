@@ -3,7 +3,7 @@
 import os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render import page, PX_PER_MM
+from render import page, draw_page, PX_PER_MM
 
 W, H = 1920, 2560
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'fonts')
@@ -53,48 +53,56 @@ def q16(img):
     return img.convert('L').point(lambda v: round(v / 17) * 17)
 
 
+def card(img, d, x, y, w, title, text, pages):
+    h = 420
+    d.rounded_rectangle((x, y, x + w, y + h), radius=30, outline=0, width=6)
+    tx = x + 40
+    for pg in pages:
+        place(img, pg, 190, tx + 95, y + h / 2, 0, shadow=False); tx += 215
+    d.text((tx + 30, y + 150), title, font=F(BOLD, 110), fill=0, anchor='ls')
+    yy = y + 230
+    for ln in text:
+        d.text((tx + 30, yy), ln, font=F(SEMI, 44), fill=0, anchor='ls'); yy += 62
+
+
 def hero():
     img = Image.new('L', (W, H), 255); d = ImageDraw.Draw(img)
     spaced(d, 'TEMPLATETASTIC', BOLD, 160, 34, W / 2, 290)
-    centred(d, 'Make your own page templates, right on your Supernote', SEMI, 60, W / 2, 410)
-    x = 150
-    for i, (lab, on) in enumerate([('Dots', False), ('Lines', True), ('Grid', False), ('Isometric dots', False), ('Music staves', False), ('Cornell', False)]):
-        x = chip(d, x, 520, lab, on)
-    # spacing control
-    y = 680
-    d.text((150, y + 60), 'Spacing', font=F(BOLD, 56), fill=0, anchor='ls')
-    x = chip(d, 470, y, '−', size=48)
-    d.text((x + 20, y + 62), '7mm', font=F(BOLD, 60), fill=0, anchor='ls')
-    chip(d, x + 190, y, '+', size=48)
-    y = 840
-    d.text((150, y + 60), 'Darkness', font=F(BOLD, 56), fill=0, anchor='ls')
-    x = 470
-    for lab, on in [('Light', False), ('Medium', True), ('Dark', False), ('Black', False)]:
-        x = chip(d, x, y, lab, on)
-    y = 1000
-    d.text((150, y + 60), 'Margins', font=F(BOLD, 56), fill=0, anchor='ls')
-    x = 470
-    for lab, on in [('Toolbar left', True), ('Toolbar right', False), ('Toolbar top', False), ('Toolbar bottom', False)]:
-        x = chip(d, x, y, lab, on, size=36)
-    y = 1160
-    d.text((150, y + 60), 'Extras', font=F(BOLD, 56), fill=0, anchor='ls')
-    x = 470
-    for lab, on in [('Header with date', True), ('Margin line', False), ('Centre line', False)]:
-        x = chip(d, x, y, lab, on)
-    pages = [page('dots', 5), page('lines', 7, header=True), page('grid', 5, shade=187)]
-    place(img, pages[0], 560, W / 2 - 540, 1840, 6)
-    place(img, pages[2], 560, W / 2 + 540, 1840, -6)
-    place(img, pages[1], 640, W / 2, 1810, 0)
-    centred(d, 'Saved in MyStyle, ready in the template list', SEMI, 52, W / 2, 2380)
+    centred(d, 'A template maker for your Supernote', SEMI, 64, W / 2, 410)
+    card(img, d, 120, 540, W - 240, 'Write', ['Dots, lines, grid, isometric,', 'music staves, Cornell, blank'],
+         [page('dots', 8, shade=85, weight=3), page('lines', 9, shade=85, weight=3), page('grid', 8, shade=85, weight=3)])
+    card(img, d, 120, 1020, W - 240, 'Draw', ['Mandala, perspective, calligraphy,', 'comic panels, golden spiral'],
+         [draw_page('mandala', shade=85, weight=3, rings=6), draw_page('persp', shade=85, weight=3, rays=36), draw_page('golden', shade=85, weight=3)])
+    place(img, page('lines', 7, header=True), 520, W / 2 - 470, 1990, 6)
+    place(img, draw_page('callig'), 520, W / 2 + 470, 1990, -6)
+    place(img, draw_page('mandala', rings=8, slices=16, mirror=True), 580, W / 2, 1960, 0)
     d.rectangle((0, H - 110, W, H), fill=0)
-    centred(d, 'Real millimetres  ·  7 patterns  ·  saves to MyStyle  ·  Manta and Nomad', SEMI, 44, W / 2, H - 42, 255)
+    centred(d, 'Real millimetres  ·  12 patterns  ·  margins for any toolbar  ·  Manta and Nomad', SEMI, 44, W / 2, H - 42, 255)
+    return q16(img)
+
+
+def drawn():
+    img = Image.new('L', (W, H), 255); d = ImageDraw.Draw(img)
+    spaced(d, 'DRAW', BOLD, 120, 24, W / 2, 250)
+    centred(d, 'Guides for drawing and lettering', SEMI, 56, W / 2, 360)
+    items = [(draw_page('mandala', rings=8, slices=12, mirror=True), 'Mandala'), (draw_page('persp', points=2), 'Perspective'),
+             (draw_page('callig'), 'Calligraphy'), (draw_page('comic', layout='tiers'), 'Comic panels'), (draw_page('golden', thirds=True), 'Golden spiral')]
+    cw, gap = 480, 70
+    for i, (pg, name) in enumerate(items):
+        r, c = divmod(i, 3)
+        n = 3 if r == 0 else 2
+        x0 = (W - (n * cw + (n - 1) * gap)) / 2
+        cx = x0 + c * (cw + gap) + cw / 2
+        cy = 860 + r * 1040
+        place(img, pg, cw, cx, cy, 0, shadow=False)
+        centred(d, name, SEMI, 52, cx, cy + cw * 2 / 3 + 85)
     return q16(img)
 
 
 def patterns():
     img = Image.new('L', (W, H), 255); d = ImageDraw.Draw(img)
-    spaced(d, 'PATTERNS', BOLD, 120, 24, W / 2, 250)
-    centred(d, 'Seven to start from, each at any spacing (close-ups)', SEMI, 56, W / 2, 360)
+    spaced(d, 'WRITE', BOLD, 120, 24, W / 2, 250)
+    centred(d, 'Seven writing patterns, each at any spacing (close-ups)', SEMI, 56, W / 2, 360)
     items = [('dots', 5, 'Dots'), ('lines', 7, 'Lines'), ('grid', 5, 'Grid'), ('isodots', 5, 'Isometric dots'),
              ('music', 8, 'Music staves'), ('cornell', 7, 'Cornell'), ('blank', 5, 'Blank')]
     cw, gap = 400, 50
@@ -151,9 +159,10 @@ def actual():
 def main(out):
     os.makedirs(out, exist_ok=True)
     hero().save(os.path.join(out, 'Templatetastic 1 hero.png'), optimize=True)
-    patterns().save(os.path.join(out, 'Templatetastic 2 patterns.png'), optimize=True)
-    options().save(os.path.join(out, 'Templatetastic 3 make it yours.png'), optimize=True)
-    actual().save(os.path.join(out, 'Templatetastic 4 real size.png'), optimize=True)
+    patterns().save(os.path.join(out, 'Templatetastic 2 write.png'), optimize=True)
+    drawn().save(os.path.join(out, 'Templatetastic 3 draw.png'), optimize=True)
+    options().save(os.path.join(out, 'Templatetastic 4 make it yours.png'), optimize=True)
+    actual().save(os.path.join(out, 'Templatetastic 5 real size.png'), optimize=True)
 
 
 if __name__ == '__main__':

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.RectF;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.util.Base64;
@@ -103,6 +104,48 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
         return p;
     }
 
+    private static int gi(ReadableMap m, String k, int d) {
+        return m.hasKey(k) ? m.getInt(k) : d;
+    }
+
+    private static float gf(ReadableMap m, String k, float d) {
+        return m.hasKey(k) ? (float) m.getDouble(k) : d;
+    }
+
+    private static boolean gb(ReadableMap m, String k, boolean d) {
+        return m.hasKey(k) ? m.getBoolean(k) : d;
+    }
+
+    private static String gs(ReadableMap m, String k, String d) {
+        return m.hasKey(k) ? m.getString(k) : d;
+    }
+
+    /** Anti-aliased stroke for slanted lines and curves. */
+    private static Paint aa(int grey, float width) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.rgb(grey, grey, grey));
+        p.setStrokeWidth(width);
+        p.setStyle(Paint.Style.STROKE);
+        return p;
+    }
+
+    private static Paint dashed(int grey, float width) {
+        Paint p = aa(grey, width);
+        p.setPathEffect(new DashPathEffect(new float[] {12, 18}, 0));
+        return p;
+    }
+
+    /** Small spaced capitals, for labels on a page. */
+    private void label(Canvas c, String text, float x, float y, int g) {
+        if (semi == null) return;
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setTypeface(semi);
+        t.setTextSize(3.2f * PX_PER_MM);
+        t.setLetterSpacing(0.15f);
+        t.setColor(Color.rgb(g, g, g));
+        c.drawText(text, x, y, t);
+    }
+
     private static float snap(float v) {
         return Math.round(v) + 0.5f;
     }
@@ -123,7 +166,8 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
             int weight = spec.getInt("weight");
             float mt = (float) spec.getDouble("marginTop") * PX_PER_MM, mb = (float) spec.getDouble("marginBottom") * PX_PER_MM;
             float ml = (float) spec.getDouble("marginLeft") * PX_PER_MM, mr = (float) spec.getDouble("marginRight") * PX_PER_MM;
-            boolean header = spec.getBoolean("header"), marginLine = spec.getBoolean("marginLine"), centreLine = spec.getBoolean("centreLine");
+            boolean cornell = "cornell".equals(pattern);
+            boolean header = spec.getBoolean("header") || cornell, marginLine = spec.getBoolean("marginLine"), centreLine = spec.getBoolean("centreLine");
             boolean crop = spec.hasKey("cropW");
             int cw = crop ? spec.getInt("cropW") : w, ch = crop ? spec.getInt("cropH") : h;
 
@@ -134,6 +178,7 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
 
             float lw = weight == 1 ? 2 : weight == 2 ? 3 : 5;
             float dotR = weight == 1 ? 2.5f : weight == 2 ? 3.5f : 5f;
+            int strongGrey = Math.max(0, grey - 51), lightGrey = Math.min(230, grey + 51);
             Paint line = linePaint(grey, lw);
             Paint strong = linePaint(Math.max(0, grey - 51), lw + 1);
             Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -149,14 +194,8 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
                 float dx = x1 - Math.max(45 * PX_PER_MM, (x1 - x0) * 0.3f);
                 float ly = hy - 6 * PX_PER_MM;
                 c.drawLine(dx, snap(ly), x1 - 3 * PX_PER_MM, snap(ly), line);
-                if (semi != null) {
-                    Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    t.setTypeface(semi);
-                    t.setTextSize(3.2f * PX_PER_MM);
-                    t.setLetterSpacing(0.15f);
-                    t.setColor(Color.rgb(Math.max(0, grey - 51), Math.max(0, grey - 51), Math.max(0, grey - 51)));
-                    c.drawText("DATE", dx, ly - 2 * PX_PER_MM, t);
-                }
+                label(c, "DATE", dx, ly - 2 * PX_PER_MM, strongGrey);
+                if (cornell) label(c, "TOPIC", x0 + 3 * PX_PER_MM, ly - 2 * PX_PER_MM, strongGrey);
                 y0 = hy;
             }
 
@@ -164,6 +203,7 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
             switch (pattern) {
                 case "dots": {
                     int nx = (int) (ww / s), ny = (int) (hh / s);
+                    if (centreLine && nx % 2 == 1) nx--; // a column of dots under the centre line
                     float ox = x0 + (ww - nx * s) / 2, oy = y0 + (hh - ny * s) / 2;
                     for (int j = 0; j <= ny; j++)
                         for (int i = 0; i <= nx; i++) c.drawCircle(ox + i * s, oy + j * s, dotR, dot);
@@ -184,22 +224,30 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
                 }
                 case "grid": {
                     int nx = (int) (ww / s), ny = (int) (hh / s);
+                    if (centreLine && nx % 2 == 1) nx--; // a grid line under the centre line
                     float ox = x0 + (ww - nx * s) / 2, oy = y0 + (hh - ny * s) / 2;
                     for (int i = 0; i <= nx; i++) c.drawLine(snap(ox + i * s), oy, snap(ox + i * s), oy + ny * s, line);
                     for (int j = 0; j <= ny; j++) c.drawLine(ox, snap(oy + j * s), ox + nx * s, snap(oy + j * s), line);
                     break;
                 }
-                case "lines":
-                case "cornell": {
-                    float summary = "cornell".equals(pattern) ? y1 - hh * 0.22f : -1;
+                case "lines": {
                     for (float y = y0 + s; y <= y1 + 0.5f; y += s) c.drawLine(x0, snap(y), x1, snap(y), line);
-                    if (summary > 0) {
-                        // snap the summary rule onto a line so the ruling stays even
-                        float sy = y0 + Math.round((summary - y0) / s) * s;
-                        c.drawLine(x0, snap(sy), x1, snap(sy), strong);
-                        float cue = x0 + ww * 0.3f;
-                        c.drawLine(snap(cue), y0, snap(cue), sy, strong);
+                    break;
+                }
+                case "cornell": {
+                    // topic band (drawn as the header), a blank cue column on the left (30%), ruled
+                    // notes on the right, and a ruled summary across the bottom (about a fifth)
+                    float cue = x0 + ww * 0.3f;
+                    float sy = y0 + Math.round(hh * 0.78f / s) * s; // the summary rule falls on a line
+                    for (float y = y0 + s; y <= y1 + 0.5f; y += s) {
+                        if (y < sy - 0.5f) c.drawLine(cue, snap(y), x1, snap(y), line);
+                        else if (y > sy + 0.5f) c.drawLine(x0, snap(y), x1, snap(y), line);
                     }
+                    c.drawLine(x0, snap(sy), x1, snap(sy), strong);
+                    c.drawLine(snap(cue), y0, snap(cue), sy, strong);
+                    label(c, "CUES", x0 + 3 * PX_PER_MM, y0 + 6 * PX_PER_MM, strongGrey);
+                    label(c, "NOTES", cue + 3 * PX_PER_MM, y0 - 1.5f * PX_PER_MM + Math.min(s, 7.5f * PX_PER_MM), strongGrey);
+                    label(c, "SUMMARY", x0 + 3 * PX_PER_MM, sy + Math.min(s, 7.5f * PX_PER_MM) - 1.5f * PX_PER_MM, strongGrey);
                     break;
                 }
                 case "music": {
@@ -214,21 +262,196 @@ public class TemplatetasticModule extends ReactContextBaseJavaModule {
                         }
                     break;
                 }
+                case "mandala": {
+                    int rings = gi(spec, "rings", 8), slices = gi(spec, "slices", 12);
+                    boolean mirror = gb(spec, "mirror", false);
+                    float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, R = Math.min(ww, hh) / 2 - 10;
+                    Paint ring = aa(grey, lw), outer = aa(strongGrey, lw + 1);
+                    for (int i = 1; i <= rings; i++) c.drawCircle(cx, cy, R * i / rings, i == rings ? outer : ring);
+                    for (int k = 0; k < slices; k++) {
+                        double a = k * 2 * Math.PI / slices - Math.PI / 2;
+                        c.drawLine(cx, cy, cx + R * (float) Math.cos(a), cy + R * (float) Math.sin(a), ring);
+                    }
+                    if (mirror) {
+                        Paint d = dashed(lightGrey, Math.max(2, lw - 1));
+                        for (int k = 0; k < slices; k++) {
+                            double a = (k + 0.5) * 2 * Math.PI / slices - Math.PI / 2;
+                            c.drawLine(cx, cy, cx + R * (float) Math.cos(a), cy + R * (float) Math.sin(a), d);
+                        }
+                    }
+                    Paint dc = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    dc.setColor(Color.rgb(strongGrey, strongGrey, strongGrey));
+                    c.drawCircle(cx, cy, 8, dc);
+                    break;
+                }
+                case "persp": {
+                    int points = gi(spec, "points", 1), rays = gi(spec, "rays", 48);
+                    float horizon = gf(spec, "horizon", 45);
+                    boolean uprights = gb(spec, "uprights", true);
+                    float hy = y0 + hh * horizon / 100, cx = (x0 + x1) / 2;
+                    c.save();
+                    c.clipRect(x0, y0, x1, y1);
+                    c.drawLine(x0, snap(hy), x1, snap(hy), strong);
+                    float[][] vps = points == 1 ? new float[][] {{cx, hy}}
+                            : points == 2 ? new float[][] {{x0 + 40, hy}, {x1 - 40, hy}}
+                            : new float[][] {{x0 + 40, hy}, {x1 - 40, hy}, {cx, horizon < 50 ? y1 - 60 : y0 + 60}};
+                    Paint ray = aa(grey, Math.max(2, lw - 1));
+                    Paint vp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    vp.setColor(Color.rgb(strongGrey, strongGrey, strongGrey));
+                    for (float[] v : vps) {
+                        for (int k = 0; k < rays; k++) {
+                            double a = k * 2 * Math.PI / rays;
+                            c.drawLine(v[0], v[1], v[0] + 4000 * (float) Math.cos(a), v[1] + 4000 * (float) Math.sin(a), ray);
+                        }
+                        c.drawCircle(v[0], v[1], 10, vp);
+                    }
+                    if (points == 2 && uprights) {
+                        Paint up = linePaint(lightGrey, 2);
+                        for (int i = 1; i < 10; i++) c.drawLine(snap(x0 + ww * i / 10), y0, snap(x0 + ww * i / 10), y1, up);
+                    }
+                    c.restore();
+                    break;
+                }
+                case "callig": {
+                    float u = gf(spec, "xHeight", 7) * PX_PER_MM, asc = gf(spec, "rise", 7) * PX_PER_MM, desc = gf(spec, "drop", 7) * PX_PER_MM;
+                    float gap = gf(spec, "gap", 5) * PX_PER_MM, slant = gf(spec, "slant", 55), step = gf(spec, "slantEvery", 6) * PX_PER_MM;
+                    float lh = asc + u + desc + gap;
+                    c.save();
+                    c.clipRect(x0, y0, x1, y1);
+                    Paint d = dashed(lightGrey, 2);
+                    Paint sl = aa(Math.min(235, lightGrey + 20), 2);
+                    for (float y = y0 + asc + u + 30; y + desc < y1; y += lh) {
+                        c.drawLine(x0, snap(y), x1, snap(y), strong);                // baseline
+                        c.drawLine(x0, snap(y - u), x1, snap(y - u), line);          // top of small letters
+                        c.drawLine(x0, y - u - asc, x1, y - u - asc, d);             // room above
+                        c.drawLine(x0, y + desc, x1, y + desc, d);                   // room below
+                        if (slant > 0 && step > 0) {
+                            float t = (float) Math.tan((90 - slant) * Math.PI / 180), hgt = u + asc + desc;
+                            for (float x = x0 - hgt * Math.abs(t); x < x1 + hgt * Math.abs(t); x += step)
+                                c.drawLine(x + (u + asc) * t, y - u - asc, x - desc * t, y + desc, sl);
+                        }
+                        if (lh <= 0) break;
+                    }
+                    c.restore();
+                    break;
+                }
+                case "comic": {
+                    String layout = gs(spec, "layout", "six");
+                    float gut = gf(spec, "gutter", 4) * PX_PER_MM;
+                    Paint box = aa(strongGrey, lw + 3);
+                    if ("story".equals(layout)) {
+                        float fh = hh / 4;
+                        for (int i = 0; i < 4; i++) {
+                            float y = y0 + i * fh;
+                            c.drawRect(x0 + 20, y + 20, x1 - 20, y + 20 + fh * 0.62f, box);
+                            for (int k = 1; k <= 3; k++) {
+                                float ly2 = y + fh * 0.62f + 20 + k * 9 * PX_PER_MM;
+                                c.drawLine(x0 + 20, snap(ly2), x1 - 20, snap(ly2), line);
+                            }
+                        }
+                    } else {
+                        // rows: {height share, column widths...}
+                        float[][] rows = "four".equals(layout) ? new float[][] {{1, 1, 1}, {1, 1, 1}}
+                                : "splash".equals(layout) ? new float[][] {{2.2f, 1}, {1, 1, 1, 1}}
+                                : "tiers".equals(layout) ? new float[][] {{1, 1}, {1, 1, 1}, {1, 2, 1}}
+                                : new float[][] {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}};
+                        float tot = 0;
+                        for (float[] r : rows) tot += r[0];
+                        float y = y0;
+                        for (float[] r : rows) {
+                            float rh = (hh - gut * (rows.length - 1)) * r[0] / tot;
+                            int n = r.length - 1;
+                            float ct = 0;
+                            for (int k = 1; k <= n; k++) ct += r[k];
+                            float x = x0;
+                            for (int k = 1; k <= n; k++) {
+                                float cw2 = (ww - gut * (n - 1)) * r[k] / ct;
+                                c.drawRect(x, y, x + cw2, y + rh, box);
+                                x += cw2 + gut;
+                            }
+                            y += rh + gut;
+                        }
+                    }
+                    break;
+                }
+                case "golden": {
+                    boolean squares = gb(spec, "squares", true), flip = gb(spec, "flip", false), turn = gb(spec, "turn", false), thirds = gb(spec, "thirds", false);
+                    float phi = (1 + (float) Math.sqrt(5)) / 2;
+                    float gw = ww, gh = gw * phi;
+                    if (gh > hh) {
+                        gh = hh;
+                        gw = gh / phi;
+                    }
+                    float rx = x0 + (ww - gw) / 2, ry = y0 + (hh - gh) / 2, rw = gw, rh = gh;
+                    c.save();
+                    if (flip) c.scale(-1, 1, (x0 + x1) / 2, 0);
+                    if (turn) c.scale(1, -1, 0, (y0 + y1) / 2);
+                    Paint frame = aa(strongGrey, lw + 1), sq = aa(grey, lw), curve = aa(strongGrey, lw + 2);
+                    c.drawRect(rx, ry, rx + rw, ry + rh, frame);
+                    // squares come off the top, right, bottom and left in turn; each quarter circle
+                    // ends where the next one starts
+                    for (int i = 0; i < 12; i++) {
+                        int d = i % 4;
+                        float q;
+                        if (d == 0) {
+                            q = rw;
+                            if (squares) c.drawLine(rx, ry + q, rx + rw, ry + q, sq);
+                            c.drawArc(new RectF(rx - q, ry, rx + q, ry + 2 * q), 270, 90, false, curve);
+                            ry += q;
+                            rh -= q;
+                        } else if (d == 1) {
+                            q = rh;
+                            if (squares) c.drawLine(rx + rw - q, ry, rx + rw - q, ry + rh, sq);
+                            c.drawArc(new RectF(rx + rw - 2 * q, ry - q, rx + rw, ry + q), 0, 90, false, curve);
+                            rw -= q;
+                        } else if (d == 2) {
+                            q = rw;
+                            if (squares) c.drawLine(rx, ry + rh - q, rx + rw, ry + rh - q, sq);
+                            c.drawArc(new RectF(rx + rw - q, ry + rh - 2 * q, rx + rw + q, ry + rh), 90, 90, false, curve);
+                            rh -= q;
+                        } else {
+                            q = rh;
+                            if (squares) c.drawLine(rx + q, ry, rx + q, ry + rh, sq);
+                            c.drawArc(new RectF(rx, ry, rx + 2 * q, ry + 2 * q), 180, 90, false, curve);
+                            rx += q;
+                            rw -= q;
+                        }
+                    }
+                    c.restore();
+                    if (thirds) {
+                        Paint d = dashed(lightGrey, 2);
+                        d.setPathEffect(new DashPathEffect(new float[] {16, 16}, 0));
+                        for (int i = 1; i < 3; i++) {
+                            c.drawLine(x0 + ww * i / 3, y0, x0 + ww * i / 3, y1, d);
+                            c.drawLine(x0, y0 + hh * i / 3, x1, y0 + hh * i / 3, d);
+                        }
+                    }
+                    break;
+                }
                 default: // blank
                     break;
             }
 
             if (marginLine) {
-                float mx = x0 + 25 * PX_PER_MM;
+                float mx = x0 + gf(spec, "marginLineAt", 25) * PX_PER_MM; // measured from the left edge of the pattern
                 c.drawLine(snap(mx), header ? y0 : top, snap(mx), y1, strong);
             }
-            if (centreLine) c.drawLine(snap(w / 2f), header ? y0 : top, snap(w / 2f), y1, strong);
+            // the middle of the pattern (the area inside the margins), which the pattern is centred on
+            if (centreLine) c.drawLine(snap((x0 + x1) / 2), header ? y0 : top, snap((x0 + x1) / 2), y1, strong);
 
             if (!crop && spec.hasKey("outWidth")) {
+                // shrink in halves first: one big filtered step skips thin lines unevenly
                 int ow = spec.getInt("outWidth"), oh = Math.round(h * ow / (float) w);
-                Bitmap small = Bitmap.createScaledBitmap(bmp, ow, oh, true);
-                bmp.recycle();
-                bmp = small;
+                while (bmp.getWidth() / 2 >= ow) {
+                    Bitmap half = Bitmap.createScaledBitmap(bmp, bmp.getWidth() / 2, bmp.getHeight() / 2, true);
+                    bmp.recycle();
+                    bmp = half;
+                }
+                if (bmp.getWidth() != ow) {
+                    Bitmap small = Bitmap.createScaledBitmap(bmp, ow, oh, true);
+                    bmp.recycle();
+                    bmp = small;
+                }
             }
             File out = new File(stripScheme(outPath));
             File dir = out.getParentFile();
